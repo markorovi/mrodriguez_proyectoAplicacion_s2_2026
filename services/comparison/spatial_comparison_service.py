@@ -815,6 +815,9 @@ class SpatialComparisonService:
         after_3d = _sample(views.points_after, dst[keep])
         start = torch.median(before_3d, dim=0).values
         shift = torch.median(after_3d - before_3d, dim=0).values
+        if self._settings.suppress_noisy_dz and _depth_shift_is_noise(after_3d[:, 2] - before_3d[:, 2]):
+            shift = shift.clone()
+            shift[2] = 0.0
         return Point3D(*start.tolist()), Point3D(*(start + shift).tolist())
 
 
@@ -876,6 +879,16 @@ def _largest_consistent_group(motion: np.ndarray, candidates: np.ndarray) -> np.
         if group.sum() > best.sum():
             best = group
     return best
+
+
+def _depth_shift_is_noise(dz: torch.Tensor) -> bool:
+    """True when the median per-point dZ is smaller in magnitude than its interquartile range.
+
+    The median is the one the displacement uses (``torch.median``); the quartiles are
+    ``numpy.percentile`` (linear interpolation) of the same values.
+    """
+    q1, q3 = np.percentile(dz.float().cpu().numpy(), [25, 75])
+    return abs(float(torch.median(dz).item())) < float(q3 - q1)
 
 
 def _sample(points: torch.Tensor, pixels: np.ndarray) -> torch.Tensor:

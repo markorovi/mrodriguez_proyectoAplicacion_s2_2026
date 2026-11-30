@@ -89,9 +89,9 @@ Interfaz de usuario final (ACT-09) y verificación de escena interior (RF-012) c
 | Comparación de profundidad, clasificación y metrología 3D (distancia en cm) | Completado |
 | Segmentación semántica con SegFormer-B4 (ADE20K) y etiquetas en español | Completado, verificada en GPU NVIDIA |
 | Fotos reales, par 1 (1920x1080, caja desplazada sobre una cama) | Verificada: 1 desplazamiento, "caja", 69.1 cm (sin medición a mano) |
-| Fotos reales, par 2 (taza desplazada, caja movida 5.6 cm, cubo retirado) | Verificada: los 3 cambios, sin falsos positivos; caja medida en 7.23 cm frente a 5.6 cm medidos a mano (error de +1.63 cm, +29.1 %) |
+| Fotos reales, par 2 (taza desplazada, caja movida 5.6 cm, cubo retirado) | Verificada: los 3 cambios, sin falsos positivos; caja medida en 6.79 cm frente a 5.6 cm medidos a mano (error de +1.19 cm, +21.3 %) |
 | `PipelineController` y `ComparisonReport` con imagen anotada | Completado |
-| Fotos reales, par 3 (caja girada y movida, taza colocada encima de la caja) | Verificada: 2 desplazamientos separados (caja 52.26 cm, taza 95.88 cm, nombrada "objeto no identificado"; sin medición a mano) |
+| Fotos reales, par 3 (caja girada y movida, taza colocada encima de la caja) | Verificada: 2 desplazamientos separados (caja 52.24 cm, taza 95.88 cm, nombrada "objeto no identificado"; sin medición a mano) |
 | Ventana principal: análisis en segundo plano con progreso, reporte por objeto, zoom, fotos originales junto al resultado (RI-003), exportación (PNG + TXT/JSON) y guardado de la imagen | Completado |
 | Verificación de escena interior (RF-012) con la segmentación | Completado: juzga las dos fotos originales completas, no la vista alineada. Con el modelo real (`tests/test_indoor_real_integration.py`), la foto de exterior versionada `data/samples/pares/no_interior_01.png` se rechaza con 99.5 % de exterior tanto como "Antes" como "Después", y se aceptan la escena sintética y el par `ejemplo_01` |
 | Parámetros de cámara por foto: perfil calibrado, distancia focal EXIF o estimación por campo de visión | Completado |
@@ -101,7 +101,7 @@ Interfaz de usuario final (ACT-09) y verificación de escena interior (RF-012) c
 | Manual de usuario integrado (RIS-001 y RIS-003): pautas para tomar las fotos, requisitos de las imágenes, lectura del resultado y avisos frecuentes | Completado |
 | Ejemplos precargados (RIS-002): escenas de prueba y fotos reales sin metadatos, en Archivo > Cargar ejemplo | Completado |
 | Mensajes e interfaz sin términos técnicos (RNF-001): avisos, textos de la ventana y nombre de la cámara ("Cámara N") | Completado; lo verifican `tests/test_user_messages.py` y `tests/test_ui_texts.py` |
-| Pruebas | Sin integración: 515 pasan y 54 se omiten. Con `RUN_INTEGRATION=1`: 556 pasan y 13 se omiten (AKAZE, requiere `opencv-contrib-python`, y los 6 pares de `lateral` y `profundidad` en dos archivos de prueba, con su motivo en `data/samples/real_pairs.json`) |
+| Pruebas | Sin integración: 520 pasan y 54 se omiten. Con `RUN_INTEGRATION=1`: 561 pasan y 13 se omiten (AKAZE, requiere `opencv-contrib-python`, y los 6 pares de `lateral` y `profundidad` en dos archivos de prueba, con su motivo en `data/samples/real_pairs.json`) |
 
 ### Rendimiento medido
 
@@ -575,20 +575,53 @@ recomienda aplicar el factor si mejora en todos sin sacar ningún par del margen
 cambia la configuración. Con el factor, las series de cajas grandes (`pos`, `cajas`) quedan
 dentro del 15 %; las de una caja pequeña (`lateral`, `profundidad`) no, porque la componente en
 profundidad (dZ) del objeto pequeño sale muy sobrestimada, también cuando se mueve de lado. Esa
-limitación sigue abierta.
+limitación sigue abierta: `comparison.suppress_noisy_dz` (activo por defecto) pone dZ en cero solo
+cuando los puntos seguidos no coinciden en él (la mediana de dZ por punto es menor que su rango
+intercuartílico), y el dZ de la caja pequeña es coherente entre puntos, así que se conserva.
 
 ### Limitaciones de la distancia
 
-Cifras medidas el 2026-11-29 con la configuración vigente (variante pequeña de Depth Anything V2 y
-`distance_scale_correction` = 1.104). Los archivos citados están en las carpetas de trabajo hermanas
-del repositorio, no en él.
+Cifras medidas el 2026-11-30 con la configuración vigente (variante pequeña de Depth Anything V2,
+`distance_scale_correction` = 1.104 y `suppress_noisy_dz` activo); entre paréntesis, las de antes de
+`suppress_noisy_dz` (2026-11-29). Son cifras en muestra. Los archivos citados están en las carpetas
+de trabajo hermanas del repositorio, no en él.
 
-- `pos` y `cajas` (29 pares con referencia): 29 de 29 dentro del 15 % y MAPE de 3.6 %. El factor
-  1.104 se calibró con esos mismos conjuntos, así que no es una validación independiente
-  (`../regresion_large_20261129/INFORME.md`, configuración A).
+- `pos` y `cajas` (29 pares con referencia): 29 de 29 dentro del 15 % y MAPE de 3.95 % (antes, 29 de
+  29 y 3.6 %). El factor 1.104 se calibró con esos mismos conjuntos, así que no es una validación
+  independiente (`../adopcion_d43_20261130/INFORME.md`; `../regresion_large_20261129/INFORME.md`,
+  configuración A).
 - Series B (`data/samples/series/graB`, `medB` y `peqB`), con la cara frontal de la caja a 190 cm
-  medidos con cinta: MAPE de 22.7 % en la caja grande y de 22.6 % en la mediana (2 de sus 3 pares se
-  miden); la caja pequeña no se detecta (`../series_B_20261129/INFORME.md`).
+  medidos con cinta: caja grande, 3 de 3 dentro del 15 % y MAPE de 4.5 % (antes, 22.7 %); caja
+  mediana, 2 de sus 3 pares se miden, 1 dentro del 15 % y MAPE de 17.2 % (antes, 22.6 %); la caja
+  pequeña no se detecta (`../adopcion_d43_20261130/INFORME.md`; `../series_B_20261129/INFORME.md`).
+- `suppress_noisy_dz` (regla D43) pone dZ en cero cuando la mediana de dZ por punto seguido es menor
+  que su rango intercuartílico. Se desarrolló viendo las series B, así que esas series no la validan.
+  Se adoptó sin cumplir la regla de candidata del experimento: no cambia ninguna detección, mantiene
+  `pos` y `cajas` en 29 de 29 y mejora la caja grande de B, pero la caja mediana de B sigue fuera del
+  15 % (`medB2` a `medB3`, +20.2 %) por la escala de la profundidad, no por dZ
+  (`../d43_20261130/INFORME.md`).
+- Tamaño mínimo, con áreas medidas a mano en las fotos (rectángulo de la silueta visible del objeto,
+  sin sombra, en px de una imagen de 1920x1080): la caja pequeña, de 4784 a 5280 px en `peq` y
+  `peqB`, no se detectó (0 de 6 análisis). Entre 8120 y 22680 px se detectaron 40 de 43 objetos, y por
+  encima de 22680 px, 29 de 29. Los 3 fallos intermedios no se explican por el tamaño, porque la misma
+  caja se detectó en otros pares de su serie: `otro3` a `otro4` se informó como retiro, `medB1` a
+  `medB2` como retiro de «póster» y `med1` a `med2` sin ningún cambio. La misma caja pequeña se detectó
+  a 8120-10557 px en `lateral` y `profundidad`, con errores de distancia de 28.4 % a 188.9 % (con
+  `suppress_noisy_dz` activo). El menor objeto con la distancia dentro del 15 % midió 18954 px (la caja
+  mediana en `pos`), y por encima de ese tamaño también hubo pares fuera del 15 %. El tamaño y la
+  escena variaron a la vez (la caja pequeña se detectó sobre un mueble oscuro y más cerca, y no sobre
+  la colcha azul y más lejos), así que el límite es un intervalo observado, no un umbral. No se
+  evaluaron objetos entre 5280 y 8120 px (`../tamano_minimo_20261130/INFORME.md` y `objetos.csv`).
+- Clase del objeto: a las cajas mediana y grande de las series se les asignó el nombre «caja» en 3 de
+  sus 40 detecciones (el resto, «objeto no identificado» u otros nombres), y la taza de los pares
+  reales no se nombró «taza» ni «vaso» en ninguno de sus 6 análisis
+  (`../tamano_minimo_20261130/objetos.csv`).
+- Por tamaño, con todos los pares con referencia que se informan como un solo desplazamiento
+  (consecutivos y no consecutivos): caja mediana (`pos`, `med`, `medB`), 26 de 29 dentro del 15 %,
+  MAPE de 5.24 %, y «dentro del 15 % o ±2.1 cm» cubre 27 de 29 (90 %); caja grande (`cajas`, `gra`,
+  `graB`), 16 de 19, MAPE de 9.38 %, y «dentro del 15 % o ±3.2 cm» cubre 18 de 19. `pos` y `cajas` son
+  los conjuntos de calibración del factor y las series B ya se habían visto
+  (`../margen_error_20261130/pares.csv`, configuración D; `../adopcion_d43_20261130/cifras_tamano.json`).
 - La escala absoluta de la profundidad del modelo cambia con la escena: en las 13 fotos de las series
   B, la razón entre la profundidad del modelo y la distancia medida en la cinta, lejos de la caja, va
   de 0.83 a 0.96 (`../diag_escala_20261129/INFORME.md`).

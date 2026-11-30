@@ -132,6 +132,15 @@ class ComparisonSettings(BaseModel):
     min_object_matches: int = Field(
         default=5, ge=3, description="Keypoints that must follow an object to trust the tracked displacement."
     )
+    suppress_noisy_dz: bool = Field(
+        default=True,
+        description=(
+            "Set the depth component (dZ) of a tracked displacement to zero when the median dZ of the tracked "
+            "keypoints is smaller in magnitude than their interquartile range: a dZ that the points do not agree "
+            "on is depth noise, not motion. Developed on the series B photos (graB, medB), which therefore do not "
+            "validate it; a coherent dZ (real motion in depth) is kept. False reports the median dZ as is."
+        ),
+    )
     pairing_max_area_ratio: float = Field(
         default=3.0,
         ge=1.0,
