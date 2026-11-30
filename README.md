@@ -37,7 +37,7 @@ servicios, de modo que cada modelo puede sustituirse sin modificar los demás m�
 |---|---|
 | `config/` | Configuración tipada e inmutable (Pydantic): criterios de imagen, cámara, modelo, perfil calibrado opcional `fx, fy, cx, cy` y estimación de la cámara. |
 | `models/` | Estructuras de datos del dominio (`ImageData`, `DepthMap`, `ValidationReport`, `AcquiredImage`, `AlignmentResult`, `SegmentationMask`, `ChangedObject`, `ComparisonReport`), historial de la sesión (`SessionHistory`) y jerarquía de excepciones. Caché local de pesos en `models/weights/`. |
-| `services/capture/` | Fuentes de imagen (`ImageSource`, implementada por `FileImageLoader` y `CameraCapture`) y `ImageAcquisitionService`, que entrega imágenes ya validadas; `ExampleCatalog` lee los ejemplos precargados de `data/samples/examples.json`. |
+| `services/capture/` | Fuentes de imagen (`ImageSource`, implementada por `FileImageLoader` y `CameraCapture`) y `ImageAcquisitionService`, que entrega imágenes ya validadas; `ExampleCatalog` lee los ejemplos precargados de `data/samples/pares/examples.json`. |
 | `services/inference/` | `BaseDepthEstimator` (contrato común), `DepthAnythingV2Estimator`, `DeviceManager` (GPU/CPU), cargador de modelos de Hugging Face y `DepthLatencyBenchmark`. |
 | `services/alignment/` | `SpatialAlignmentService`: puntos de interés, emparejamiento, homografía RANSAC y deformación de imagen, profundidad y máscara de solapamiento. |
 | `services/segmentation/` | `BaseSegmenter` (contrato común), `SegFormerSegmenter` (GPU/CPU), la fábrica `create_segmenter`, cargador de modelos de Hugging Face y `RegionLabeler`, que nombra en español la región de un cambio. |
@@ -47,7 +47,7 @@ servicios, de modo que cada modelo puede sustituirse sin modificar los demás m�
 | `ui/` | Interfaz gráfica de escritorio (PySide6): ventana principal (`MainWindow`), hilo de análisis (`PipelineWorker`), pantalla de resultado (`ReportWidget`) con exportación, historial de la sesión (`HistoryDialog`), manual de usuario (`ManualDialog`), y paneles y diálogo de selección de imágenes. Solo usa el `PipelineController` y los modelos de dominio. |
 | `scripts/` | Utilidades de línea de comandos: medición de latencia de la profundidad y del análisis completo (CPU y GPU), evidencia de los requisitos de rendimiento y portabilidad (`measure_requirements`) y calibración de la cámara. |
 | `tests/` | Pruebas unitarias y de integración con `pytest`. |
-| `data/samples/` | Escenas interiores sintéticas para demostración y pruebas sin conexión, tres pares de fotos reales sin metadatos (`ejemplo_01_a.jpg` a `ejemplo_03_b.jpg`) para los ejemplos precargados y una foto de exterior (`no_interior_01.png`) para probar el rechazo de exteriores. Los pares reales de validacion y la serie pos1 a pos7 se versionan para las pruebas; sus resultados anotados y las fotos de exterior de origen no (ver [data/samples/README.md](data/samples/README.md)). |
+| `data/samples/` | Fotos de ejemplo y de prueba, organizadas en `pares/` (escenas sintéticas, los pares `ejemplo_*` de los ejemplos precargados, los pares reales de validación y la foto de exterior `no_interior_01.png` para probar el rechazo de exteriores), `series/` (series de desplazamiento conocido: `pos`, `cajas`, `lateral`, `profundidad` y, en una misma escena, `peq`, `med` y `gra` con tres tamaños de caja, repetidas como `graB`, `medB` y `peqB` con la distancia medida con cinta), `escenas/` (escenas estáticas con referencias medidas, como `todas.jpg` y `vacioB.jpg`), `tablero/` (fotos de calibración) y `salidas/` (muestras de salida). Todas las fotos de prueba se versionan; los resultados anotados y las fotos de exterior de origen (`exteriores/`) no (ver [data/samples/README.md](data/samples/README.md)). |
 
 Patrones aplicados:
 
@@ -88,20 +88,20 @@ Interfaz de usuario final (ACT-09) y verificación de escena interior (RF-012) c
 | Alineación espacial por homografía (SIFT u ORB, FLANN o fuerza bruta, RANSAC) | Completado |
 | Comparación de profundidad, clasificación y metrología 3D (distancia en cm) | Completado |
 | Segmentación semántica con SegFormer-B4 (ADE20K) y etiquetas en español | Completado, verificada en GPU NVIDIA |
-| Fotos reales, par 1 (1920x1080, caja desplazada sobre una cama) | Verificada: 1 desplazamiento, "caja", 62.6 cm |
-| Fotos reales, par 2 (taza desplazada, caja movida 5.6 cm, cubo retirado) | Verificada: los 3 cambios, sin falsos positivos; caja medida en 6.6 cm (error de 1.0 cm) |
+| Fotos reales, par 1 (1920x1080, caja desplazada sobre una cama) | Verificada: 1 desplazamiento, "caja", 69.1 cm (sin medición a mano) |
+| Fotos reales, par 2 (taza desplazada, caja movida 5.6 cm, cubo retirado) | Verificada: los 3 cambios, sin falsos positivos; caja medida en 7.23 cm frente a 5.6 cm medidos a mano (error de +1.63 cm, +29.1 %) |
 | `PipelineController` y `ComparisonReport` con imagen anotada | Completado |
-| Fotos reales, par 3 (caja girada y movida, taza colocada encima de la caja) | Verificada: 2 desplazamientos separados (caja 47.3 cm, taza 86.8 cm) |
+| Fotos reales, par 3 (caja girada y movida, taza colocada encima de la caja) | Verificada: 2 desplazamientos separados (caja 52.26 cm, taza 95.88 cm, nombrada "objeto no identificado"; sin medición a mano) |
 | Ventana principal: análisis en segundo plano con progreso, reporte por objeto, zoom, fotos originales junto al resultado (RI-003), exportación (PNG + TXT/JSON) y guardado de la imagen | Completado |
-| Verificación de escena interior (RF-012) con la segmentación | Completado: juzga las dos fotos originales completas, no la vista alineada. Con el modelo real (`tests/test_indoor_real_integration.py`), la foto de exterior versionada `data/samples/no_interior_01.png` se rechaza con 99.5 % de exterior tanto como "Antes" como "Después", y se aceptan la escena sintética y el par `ejemplo_01` |
+| Verificación de escena interior (RF-012) con la segmentación | Completado: juzga las dos fotos originales completas, no la vista alineada. Con el modelo real (`tests/test_indoor_real_integration.py`), la foto de exterior versionada `data/samples/pares/no_interior_01.png` se rechaza con 99.5 % de exterior tanto como "Antes" como "Después", y se aceptan la escena sintética y el par `ejemplo_01` |
 | Parámetros de cámara por foto: perfil calibrado, distancia focal EXIF o estimación por campo de visión | Completado |
-| Calibración con tablero de ajedrez (`scripts/calibrate_camera.py`) | Herramienta completa y verificada con una cámara virtual; falta calibrar la cámara física |
+| Calibración con tablero de ajedrez o de tres tonos (`scripts/calibrate_camera.py`, informe con controles de calidad con `--informe`) | Herramienta completa y verificada con tableros sintéticos. Con las 26 fotos de `data/samples/tablero` la webcam no pasó los controles (error de reproyección de 2.18 px en calibración y 1.98 px en validación, con un máximo de 1 px; sin esquinas del tablero en las esquinas del encuadre): no hay perfil calibrado y se usa la estimación por campo de visión |
 | Análisis completo en CPU (RF-010) | Medido ([docs/evidencia/rendimiento.md](docs/evidencia/rendimiento.md)): 7.72-9.15 s por par sintético de 640x480 y 11.68-11.95 s por par real de 1920x1080 (un solo análisis por par) con los modelos cargados, con aviso al usuario; mismos cambios que en GPU |
 | Historial de comparaciones de la sesión (RF-014) | Completado: lista de los análisis de la sesión, del más reciente al más antiguo, con el reporte de cada uno (en memoria, máximo 20) |
 | Manual de usuario integrado (RIS-001 y RIS-003): pautas para tomar las fotos, requisitos de las imágenes, lectura del resultado y avisos frecuentes | Completado |
 | Ejemplos precargados (RIS-002): escenas de prueba y fotos reales sin metadatos, en Archivo > Cargar ejemplo | Completado |
 | Mensajes e interfaz sin términos técnicos (RNF-001): avisos, textos de la ventana y nombre de la cámara ("Cámara N") | Completado; lo verifican `tests/test_user_messages.py` y `tests/test_ui_texts.py` |
-| Pruebas | Sin integración: 445 pasan y 26 se omiten. Con `RUN_INTEGRATION=1`: 470 pasan y 1 se omite (AKAZE, requiere `opencv-contrib-python`) |
+| Pruebas | Sin integración: 515 pasan y 54 se omiten. Con `RUN_INTEGRATION=1`: 556 pasan y 13 se omiten (AKAZE, requiere `opencv-contrib-python`, y los 6 pares de `lateral` y `profundidad` en dos archivos de prueba, con su motivo en `data/samples/real_pairs.json`) |
 
 ### Rendimiento medido
 
@@ -146,8 +146,8 @@ Análisis completo en CPU frente a GPU (el primer análisis del proceso incluye 
 | Real 1920x1080 (par 2) | RTX 3070 | — | 0.86 s (media de 3) | 0.08 s | 0.26 s |
 
 En CPU la segmentación (SegFormer-B4) es la etapa más lenta. Ambos dispositivos detectan los
-mismos cambios; las distancias difieren en 0.1-0.2 cm por la precisión mixta de la GPU (51.6 cm
-en GPU y 51.5 cm en CPU para la caja desplazada). La carga de los modelos depende del disco: con
+mismos cambios; las distancias difieren en 0.03-0.24 cm por la precisión mixta de la GPU (56.94 cm
+en GPU y 56.91 cm en CPU para la caja desplazada de la escena sintética). La carga de los modelos depende del disco: con
 los pesos ya en la caché del sistema bajó a 1.7 s en GPU (medido antes de la verificación de
 interior (RF-012), commit `051e3a4`); en la primera ejecución tras encender el equipo puede tardar
 varios segundos más.
@@ -269,7 +269,7 @@ mientras se analiza un par.
 **Archivo > Cargar ejemplo** carga con un clic un par de fotos "Antes" y "Después" en los paneles,
 sin buscar archivos; el análisis se inicia, como siempre, con "Analizar diferencias". Sirve para
 demostrar y verificar la aplicación sin fotos propias. Los ejemplos se declaran en
-[data/samples/examples.json](data/samples/examples.json) y hoy son:
+[data/samples/pares/examples.json](data/samples/pares/examples.json) y hoy son:
 
 - **Escenas de prueba** generadas por computadora (640x480): una caja desplazada, una caja
   retirada y la misma habitación con poca luz (muestra el aviso de baja iluminación).
@@ -277,7 +277,7 @@ demostrar y verificar la aplicación sin fotos propias. Los ejemplos se declaran
   1920x1080, `ejemplo_01_a.jpg` a `ejemplo_03_b.jpg`), versionadas sin metadatos: se les quitaron
   los datos EXIF, incluida la ubicación GPS que traían los originales.
 
-Para agregar un par, copie las dos fotos en `data/samples/` y agregue una entrada al manifiesto
+Para agregar un par, copie las dos fotos en `data/samples/pares/` y agregue una entrada al manifiesto
 con `id` (único), `title`, `description`, `before` y `after` (solo el nombre del archivo, `.png`,
 `.jpg` o `.jpeg`). Quite antes los metadatos de las fotos, no incluya personas ni datos personales
 y no use nombres que empiecen por `real_` (ese prefijo lo reservan las pruebas para los pares de
@@ -340,15 +340,15 @@ sintética `scene_before.png`.
 
 Ninguna prueba modifica el repositorio: las imágenes que generan van al directorio temporal de
 pytest ([tests/sample_outputs.py](tests/sample_outputs.py)). Solo con `UPDATE_SAMPLES=1` se
-regeneran las dos muestras versionadas, `data/samples/comparison_output_sample.png` y
-`data/samples/depth_output_sample.png`. Las pruebas que no encuentran su hardware o sus datos se
+regeneran las dos muestras versionadas, `data/samples/salidas/comparison_output_sample.png` y
+`data/samples/salidas/depth_output_sample.png`. Las pruebas que no encuentran su hardware o sus datos se
 omiten:
 
 - **Fotos reales**: los tres pares de validación (`real_before.jpg`/`real_after.jpg`,
   `real_before_2.jpg`/`real_after_2.jpg` y `real_before_3.jpg`/`real_after_3.jpg`) están
-  versionados en `data/samples/`, sin datos de ubicación GPS. Para agregar otro par del mismo
-  espacio, cópielo como `data/samples/real_before<sufijo>.jpg` y
-  `data/samples/real_after<sufijo>.jpg` (cualquier formato admitido). Cada par se prueba por
+  versionados en `data/samples/pares/`, sin datos de ubicación GPS. Para agregar otro par del mismo
+  espacio, cópielo como `data/samples/pares/real_before<sufijo>.jpg` y
+  `data/samples/pares/real_after<sufijo>.jpg` (cualquier formato admitido). Cada par se prueba por
   separado y su resultado anotado se guarda como `real_comparison_output<sufijo>.png` en el
   directorio temporal de pytest (nunca en el repositorio; `.gitignore` excluye esos resultados). El resultado esperado de cada par
   puede declararse en `data/samples/real_pairs.json` (ver [tests/real_pairs.py](tests/real_pairs.py)).
@@ -395,7 +395,7 @@ from services.inference import create_depth_estimator
 settings = load_settings()                      # o load_settings("settings.json")
 acquisition = ImageAcquisitionService()
 
-before = acquisition.from_file("data/samples/scene_before.png")
+before = acquisition.from_file("data/samples/pares/scene_before.png")
 for warning in before.warnings:
     print("Advertencia:", warning)
 
@@ -415,8 +415,8 @@ from PIL import Image
 from controllers import PipelineController
 
 with PipelineController(settings) as pipeline:
-    report = pipeline.analyze_files("data/samples/scene_before.png",
-                                    "data/samples/scene_after_moved.png")
+    report = pipeline.analyze_files("data/samples/pares/scene_before.png",
+                                    "data/samples/pares/scene_after_moved.png")
 
 for warning in report.warnings:
     print("Advertencia:", warning)
@@ -532,6 +532,82 @@ El script informa el error de calibración (menos de 0.5 px es bueno) y las foto
 encontró el tablero. El perfil se aplica a todas las fotos con su misma proporción, así que
 calibre la cámara con la que realmente toma las fotos que analiza.
 
+Para una calibración con controles de calidad, el script tiene un informe completo:
+
+```bash
+python -m scripts.calibrate_camera data/samples/tablero --informe informe --square-mm 24 --patron tres_tonos     --perfil config/camera_profiles/webcam_1920x1080.json
+```
+
+Acepta un tablero de ajedrez (prueba tamaños de esquinas si no se dan `--columns` y `--rows`) o uno
+de tres tonos (`--patron tres_tonos`: cuadros oscuros sobre una cuadrícula gris clara y blanca, cuya
+malla se detecta sola). Reserva para validar una de cada cuatro fotos válidas (la 4.ª, la 8.ª...),
+compara los modelos de distorsión (ninguna, k1, k1 y k2, k1 k2 y k3) y elige el más simple que no
+empeora el error en las fotos reservadas, mide la estabilidad dejando una foto fuera, la coherencia
+entre las 9 primeras fotos y las demás, la cobertura del encuadre y la focal de cada foto, y aplica
+controles fijos: al menos 20 fotos, error de reproyección de 1 px como máximo (2 px por foto), el
+mismo límite en las fotos reservadas, focal estable dentro del 3 % y esquinas del tablero en las
+esquinas y los bordes del encuadre. Escribe las imágenes con las esquinas detectadas y un gráfico de
+residuos en la carpeta del informe; el perfil (`--perfil`) es un archivo de configuración con la
+sección `camera` y los detalles bajo `perfil`, y solo se usa si se elige explícitamente.
+
+Con las 26 fotos de `data/samples/tablero` (2026-11-29) la webcam de las series no pasó los controles:
+el error de reproyección es de 2.2 px y faltan esquinas en las esquinas izquierdas del encuadre; el
+tablero no es plano o no es regular a nivel de 1 mm. La focal medida (unos 1537 px, 64° horizontales)
+coincide dentro del 1.5 % con la estimación por campo de visión que usa el sistema (1557.4 px), no
+con los 90° de la ficha de la cámara, así que el factor empírico de la distancia no se explica por la
+focal. Hace falta un tablero impreso, rígido y asimétrico (o un ChArUco) para una calibración válida.
+
+### Corrección empírica de la distancia
+
+`comparison.distance_scale_correction` (1.104 por defecto) multiplica el desplazamiento medido
+(distancia y componentes dX, dY, dZ; las posiciones no cambian). Es un factor empírico, calibrado
+el 2026-11-29 con 29 pares de las series `pos` y `cajas` de `data/samples/series`, tomadas con
+una cámara sin calibrar (intrínsecos estimados); no es transferible a otra cámara y debe
+sustituirse por una calibración real. `1.0` lo desactiva. Se recalcula con:
+
+```bash
+python -m scripts.calibrate_distance_scale --report informe.txt --json informe.json
+```
+
+El script lee los pares con distancia de referencia de `data/samples/real_pairs.json`, agrupados
+por conjunto, mide siempre sin corregir, valida cada conjunto con el factor de los demás y solo
+recomienda aplicar el factor si mejora en todos sin sacar ningún par del margen del 15 %; nunca
+cambia la configuración. Con el factor, las series de cajas grandes (`pos`, `cajas`) quedan
+dentro del 15 %; las de una caja pequeña (`lateral`, `profundidad`) no, porque la componente en
+profundidad (dZ) del objeto pequeño sale muy sobrestimada, también cuando se mueve de lado. Esa
+limitación sigue abierta.
+
+### Limitaciones de la distancia
+
+Cifras medidas el 2026-11-29 con la configuración vigente (variante pequeña de Depth Anything V2 y
+`distance_scale_correction` = 1.104). Los archivos citados están en las carpetas de trabajo hermanas
+del repositorio, no en él.
+
+- `pos` y `cajas` (29 pares con referencia): 29 de 29 dentro del 15 % y MAPE de 3.6 %. El factor
+  1.104 se calibró con esos mismos conjuntos, así que no es una validación independiente
+  (`../regresion_large_20261129/INFORME.md`, configuración A).
+- Series B (`data/samples/series/graB`, `medB` y `peqB`), con la cara frontal de la caja a 190 cm
+  medidos con cinta: MAPE de 22.7 % en la caja grande y de 22.6 % en la mediana (2 de sus 3 pares se
+  miden); la caja pequeña no se detecta (`../series_B_20261129/INFORME.md`).
+- La escala absoluta de la profundidad del modelo cambia con la escena: en las 13 fotos de las series
+  B, la razón entre la profundidad del modelo y la distancia medida en la cinta, lejos de la caja, va
+  de 0.83 a 0.96 (`../diag_escala_20261129/INFORME.md`).
+- La variante Large y un esquema híbrido (la variante pequeña detecta y Large mide) mejoraron las
+  series B y no se adoptaron. Large cambia 8 de los 56 análisis protegidos
+  (`../regresion_large_20261129/INFORME.md`). El híbrido no cambia ninguno, pero no detecta el
+  desplazamiento de `medB1` a `medB2` (`../hibrido_20261129/INFORME.md`). La ficha de Hugging Face de
+  la variante métrica de Large no declara licencia (`../diag_escala_20261129/INFORME.md`).
+
+### Franjas de borde
+
+Un retiro o una aparición delgada y alargada que la foto nombra como la superficie que la rodea
+(el borde de una cama o de un ropero visto en un lugar un poco distinto) no es un objeto y se
+descarta (`comparison.drop_surface_bands`, con `surface_band_max_width` y
+`surface_band_min_elongation`). Con `comparison.surface_band_unidentified_inside` (activo por
+defecto) también se descarta la franja tan delgada que su propia clase no alcanza para nombrarla,
+cuando su clase dominante es la de la superficie que la rodea; un objeto delgado de otra clase se
+sigue informando.
+
 ## Estructura del proyecto
 
 ```
@@ -549,7 +625,7 @@ calibre la cámara con la que realmente toma las fotos que analiza.
 |-- scripts/             Medición de latencia (profundidad y análisis completo), evidencia de
 |                        rendimiento (measure_requirements) y calibración
 |-- tests/               Pruebas con pytest
-|-- data/samples/        Imágenes de ejemplo y resultados de muestra
+|-- data/samples/        Fotos de ejemplo y de prueba (pares/, series/, escenas/, tablero/) y salidas de muestra
 |-- docs/evidencia/      Evidencia de rendimiento y portabilidad (rendimiento.md y .json)
 |-- Documents/           Documentos del proyecto en PDF (avances, diseño, requerimientos, plan)
 |-- pyproject.toml       Configuración de pytest
