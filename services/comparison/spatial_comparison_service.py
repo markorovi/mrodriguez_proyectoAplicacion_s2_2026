@@ -25,7 +25,7 @@ from models.image_data import ImageData
 from models.segmentation_mask import SegmentationMask
 from services.inference.compute_device import ComputeDevice
 from services.inference.device_manager import DeviceManager
-from services.segmentation.region_labeler import RegionLabeler
+from services.segmentation.region_labeler import RegionLabeler, normalize_class_name
 from utils.geometry import backproject_depth
 
 _HIST_BINS = (30, 32)
@@ -338,12 +338,19 @@ class SpatialComparisonService:
                 candidates.append(_Candidate(ChangeType.REMOVED, before=[region]))
             else:
                 candidates.append(_Candidate(ChangeType.ADDED, after=[region]))
+        if self._settings.absorb_split_remainders and remainders:
+            divided_regions = [region for region in (*vacated, *occupied) if id(region) in divided]
+            candidates = self._absorb_unpaired_remainders(candidates, remainders, split_candidates, divided_regions)
 
         if filtering:
+            ring = self._surface_ring_px(views.before)
             candidates = [
                 c for c in candidates
                 if c.change_type is ChangeType.DISPLACED
-                or not self._persists(c.regions, segmentation_before, segmentation_after)
+                or not (
+                    self._persists(c.regions, segmentation_before, segmentation_after)
+                    or self._is_surface_band(c, segmentation_before, segmentation_after, ring)
+                )
             ]
         found = [self._changed(c, views, segmentation_before, segmentation_after) for c in candidates]
         found.sort(key=lambda obj: obj.area_px, reverse=True)
@@ -366,6 +373,104 @@ class SpatialComparisonService:
             return True
         agreement = np.mean(segmentation_before.class_ids[area] == segmentation_after.class_ids[area])
         return bool(agreement >= self._settings.persistence_agreement)
+
+    def _surface_ring_px(self, image: ImageData) -> int:
+        """Width (px) of the ring that tells a surface band from an object: the merge gap of the image."""
+        return max(1, round(self._settings.merge_gap_fraction * float(np.hypot(image.width, image.height))))
+
+    def _is_surface_band(
+        self,
+        candidate: _Candidate,
+        segmentation_before: SegmentationMask,
+        segmentation_after: SegmentationMask,
+        ring_px: int,
+    ) -> bool:
+        """True for a removal or addition that is a thin band of the surface around it, not an object.
+
+        A removed object is visible in "before", an added one in "after". A
+        band whose mean width is a few ring widths, much longer than wide,
+        that this view names with the same class as the ring around it (the
+        edge of a bed seen at a slightly different place) is the supporting
+        surface re-estimated at a depth edge. Both conditions are required:
+        an object of another class keeps its report even if thin, and a
+        compact object keeps it even if the segmentation names it like its
+        surroundings.
+
+        A band a few pixels wide mixes the surface with what lies behind it
+        (a wall), so its own class may not cover enough of it to be named.
+        With ``surface_band_unidentified_inside`` such an unnamed band is
+        compared by its dominant object class, whatever its coverage; a band
+        whose class is named keeps the rule above.
+        """
+        if not self._settings.drop_surface_bands:
+            return False
+        box = _union_bbox(candidate.regions)
+        area = sum(region.area for region in candidate.regions)
+        long_side, short_side = max(box.width, box.height), min(box.width, box.height)
+        thin = area / long_side <= self._settings.surface_band_max_width * ring_px
+        elongated = long_side >= self._settings.surface_band_min_elongation * short_side
+        if not (thin and elongated):
+            return False
+        view = segmentation_before if candidate.change_type is ChangeType.REMOVED else segmentation_after
+        region = _union_mask(candidate.regions)
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * ring_px + 1, 2 * ring_px + 1))
+        ring = cv2.dilate(region.astype(np.uint8), kernel).astype(bool) & ~region
+        inside = self._labeler.describe(view, region)
+        around = self._labeler.describe(view, ring)
+        if not around.is_identified:
+            return False
+        if inside.is_identified:
+            return inside.class_name == around.class_name
+        if not self._settings.surface_band_unidentified_inside:
+            return False
+        class_id, _ = view.dominant_class(region)
+        return class_id is not None and normalize_class_name(view.id2label.get(class_id, "")) == around.class_name
+
+    def _absorb_unpaired_remainders(
+        self,
+        candidates: list[_Candidate],
+        remainders: list[tuple[_Region, bool]],
+        split_candidates: list[_Candidate],
+        divided_regions: list[_Region],
+    ) -> list[_Candidate]:
+        """Join a remainder of a divided region that ended alone to the only piece cut from that region.
+
+        :meth:`_split_shared` gives each object its part of a shared region
+        and leaves the unexplained rest as a leftover. When that rest is still
+        a lone removal or addition after every pairing step, and its region
+        gave exactly one piece, it is the part of that same object the color
+        could not attach. A rest that is another object with its own partner
+        (an object that was stacked on another) has been paired by then and
+        is left alone. Each region belongs to the divided region it overlaps
+        most.
+        """
+        rest_ids = {id(region) for region, _ in remainders}
+        kept = []
+        for candidate in candidates:
+            lone = (
+                candidate.change_type is not ChangeType.DISPLACED
+                and len(candidate.regions) == 1
+                and id(candidate.regions[0]) in rest_ids
+            )
+            if not lone:
+                kept.append(candidate)
+                continue
+            rest = candidate.regions[0]
+            on_before = candidate.change_type is ChangeType.REMOVED
+            source = _most_overlapped(rest.mask, divided_regions)
+            pieces = [
+                split for split in split_candidates
+                if source is not None
+                and any(
+                    _most_overlapped(region.mask, divided_regions) is source
+                    for region in (split.before if on_before else split.after)
+                )
+            ]
+            if len(pieces) == 1:
+                (pieces[0].before if on_before else pieces[0].after).append(rest)
+            else:
+                kept.append(candidate)
+        return kept
 
     def _pair_by_label(
         self,
@@ -405,29 +510,37 @@ class SpatialComparisonService:
     def _pair_leftover_by_tracking(
         self, leftovers: list[tuple[_Region, bool]], views: _Views, artifacts: set[int]
     ) -> tuple[list[_Candidate], list[tuple[_Region, bool]]]:
-        """Pair the only unexplained vacated region with the only unexplained occupied one, if tracking confirms it.
+        """Pair the only unexplained occupied region with the one vacated region that tracking confirms.
 
         An object whose colors change between views (other faces, other light)
         fails the color pairing and, when the segmentation does not know it,
-        the pairing by label. When exactly one vacated and one occupied region
-        are left, of comparable size, they are one displaced object only if
-        keypoints that move with it confirm it (:meth:`_track`). The vacated
-        region may look persistent (the surface it reveals can get the class
-        the model gave the object), but the occupied one must not: an occupied
-        region showing the same thing in both views is an estimation artifact,
-        not the place an object arrived at.
+        the pairing by label. When a single occupied region is left, the
+        vacated regions of comparable size compete for it, and they are one
+        displaced object only if exactly one of them is confirmed by keypoints
+        that move with the object (:meth:`_track`); two confirmed candidates
+        are ambiguous and nothing is paired. Small strips the depth model
+        re-estimated (often persistent) therefore no longer hide the object.
+        The vacated region may look persistent (the surface it reveals can get
+        the class the model gave the object), but the occupied one must not:
+        an occupied region showing the same thing in both views is an
+        estimation artifact, not the place an object arrived at.
         """
         vacated = [region for region, is_vacated in leftovers if is_vacated]
         occupied = [region for region, is_vacated in leftovers if not is_vacated]
-        if len(vacated) != 1 or len(occupied) != 1 or id(occupied[0]) in artifacts:
+        if len(occupied) != 1 or id(occupied[0]) in artifacts or not vacated:
             return [], leftovers
-        old, new = vacated[0], occupied[0]
-        if max(old.area, new.area) / min(old.area, new.area) > self._settings.pairing_max_area_ratio:
+        new = occupied[0]
+        limit = self._settings.pairing_max_area_ratio
+        comparable = [old for old in vacated if max(old.area, new.area) / min(old.area, new.area) <= limit]
+        confirmed = [
+            old for old in comparable
+            if self._track(_Candidate(ChangeType.DISPLACED, [old], [new]), views) is not None
+        ]
+        if len(confirmed) != 1:
             return [], leftovers
-        candidate = _Candidate(ChangeType.DISPLACED, [old], [new])
-        if self._track(candidate, views) is None:
-            return [], leftovers
-        return [candidate], []
+        old = confirmed[0]
+        rest = [(region, is_vacated) for region, is_vacated in leftovers if region is not old and region is not new]
+        return [_Candidate(ChangeType.DISPLACED, [old], [new])], rest
 
     def _merge_reach(self, image: ImageData) -> int:
         """Largest gap (px) between two regions that still makes them one object."""
@@ -656,6 +769,9 @@ class SpatialComparisonService:
             bbox_after=_union_bbox(candidate.after),
             position_before=position_before,
             position_after=position_after,
+            distance_scale=(
+                self._settings.distance_scale_correction if candidate.change_type is ChangeType.DISPLACED else 1.0
+            ),
         )
 
     def _track(self, candidate: _Candidate, views: _Views) -> Optional[tuple[Point3D, Point3D]]:
@@ -706,6 +822,16 @@ def _histogram(hsv: np.ndarray, mask: np.ndarray) -> np.ndarray:
     """Normalized hue-saturation histogram of the pixels under ``mask``."""
     hist = cv2.calcHist([hsv], [0, 1], mask.astype(np.uint8), list(_HIST_BINS), list(_HIST_RANGES))
     return cv2.normalize(hist, hist, alpha=1.0, norm_type=cv2.NORM_L1)
+
+
+def _most_overlapped(mask: np.ndarray, regions: list[_Region]) -> Optional[_Region]:
+    """The region sharing the most pixels with ``mask``, or None when none touches it."""
+    best, best_overlap = None, 0
+    for region in regions:
+        overlap = int(np.count_nonzero(mask & region.mask))
+        if overlap > best_overlap:
+            best, best_overlap = region, overlap
+    return best
 
 
 def _union_mask(regions: list[_Region]) -> np.ndarray:

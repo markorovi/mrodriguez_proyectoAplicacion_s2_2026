@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 import torch
+from pydantic import ValidationError
 
 from config import CameraIntrinsics, ComparisonSettings, DevicePreference
 from models import (
@@ -77,6 +78,40 @@ def test_distance_is_euclidean_norm_of_displacement_in_centimeters():
     assert obj.summary == "caja: DESPLAZAMIENTO (50.0 cm)"
 
 
+def _moved(scale=None):
+    extra = {} if scale is None else {"distance_scale": scale}
+    return ChangedObject(1, ChangeType.DISPLACED, SemanticLabel("caja", "box", 1.0), 0.0, 100,
+                         position_before=Point3D(0.1, 0.2, 2.0), position_after=Point3D(0.4, 0.2, 2.4), **extra)
+
+
+def test_distance_scale_of_one_changes_nothing():
+    assert _moved().distance_scale == 1.0
+    assert _moved(1.0).displacement == _moved().displacement == Point3D(0.4, 0.2, 2.4) - Point3D(0.1, 0.2, 2.0)
+    assert _moved(1.0).distance_cm == pytest.approx(50.0)
+
+
+def test_distance_scale_applies_to_the_distance_and_every_component_but_not_to_positions():
+    obj = _moved(1.25)
+    d = obj.displacement
+    assert (d.x, d.y, d.z) == pytest.approx((0.375, 0.0, 0.5))
+    assert obj.distance_cm == pytest.approx(62.5)
+    assert obj.position_before == Point3D(0.1, 0.2, 2.0) and obj.position_after == Point3D(0.4, 0.2, 2.4)
+
+
+@pytest.mark.parametrize("scale", [0.0, -1.1, float("nan"), float("inf")])
+def test_invalid_distance_scale_is_rejected(scale):
+    with pytest.raises(ValueError):
+        _moved(scale)
+    with pytest.raises(ValidationError):
+        ComparisonSettings(distance_scale_correction=scale)
+
+
+def test_distance_scale_correction_is_an_empirical_setting_on_by_default():
+    field = ComparisonSettings.model_fields["distance_scale_correction"]
+    assert ComparisonSettings().distance_scale_correction == pytest.approx(1.104)
+    assert "calibrate_distance_scale" in field.description and "not transferable" in field.description
+
+
 def test_removed_object_has_no_displacement():
     obj = ChangedObject(1, ChangeType.REMOVED, SemanticLabel("caja"), 60.0, 100, position_before=Point3D(0, 0, 2))
     assert obj.displacement is None and obj.distance_cm is None
@@ -116,6 +151,10 @@ def _compare(before_rgb, after_rgb, service=None, depth_before=None, depth_after
     )
 
 
+# Exact synthetic geometry is checked without the empirical distance correction of a real camera.
+RAW = _service(distance_scale_correction=1.0)
+
+
 def _segmentation(rgb: np.ndarray) -> SegmentationMask:
     ids = np.where(box_mask(rgb), BOX_ID, WALL_ID).astype(np.int32)
     return SegmentationMask(ids, FAKE_ID2LABEL, "fake", "CPU", ignored_class_ids=frozenset({WALL_ID}))
@@ -123,7 +162,7 @@ def _segmentation(rgb: np.ndarray) -> SegmentationMask:
 
 def test_displaced_object_is_measured_in_3d(builder):
     before, after = _render(builder, BEFORE_X), _render(builder, AFTER_X)
-    result = _compare(before, after)
+    result = _compare(before, after, RAW)
 
     assert len(result.objects) == 1
     obj = result.objects[0]
@@ -139,6 +178,20 @@ def test_displaced_object_is_measured_in_3d(builder):
     assert abs(obj.displacement.y) < 0.05 and abs(obj.displacement.z) < 0.05
     assert obj.distance_cm == pytest.approx(expected_m * 100, rel=0.1)
     assert obj.depth_change_cm == pytest.approx(60.0, abs=1.0)
+
+
+def test_service_scales_only_the_displacement_of_displaced_objects(builder):
+    before, after = _render(builder, BEFORE_X), _render(builder, AFTER_X)
+    raw = _compare(before, after, RAW).objects[0]
+    scaled = _compare(before, after, _service(distance_scale_correction=1.5)).objects[0]
+
+    assert (raw.distance_scale, scaled.distance_scale) == (1.0, 1.5)
+    assert scaled.distance_cm == pytest.approx(1.5 * raw.distance_cm)
+    for axis in ("x", "y", "z"):
+        assert getattr(scaled.displacement, axis) == pytest.approx(1.5 * getattr(raw.displacement, axis))
+    assert scaled.position_before == raw.position_before and scaled.position_after == raw.position_after
+    removed = _compare(_render(builder, BEFORE_X), _render(builder), _service(distance_scale_correction=1.5))
+    assert [obj.distance_scale for obj in removed.objects] == [1.0]
 
 
 def test_removed_object_is_classified_as_removed(builder):
@@ -401,7 +454,7 @@ def _textured_move(builder, shift_px: int):
 def test_small_move_is_measured_by_following_the_object(builder):
     shift = 24
     before, after, depth_before, depth_after = _textured_move(builder, shift)
-    obj = _compare(before, after, depth_before=depth_before, depth_after=depth_after).objects[0]
+    obj = _compare(before, after, RAW, depth_before=depth_before, depth_after=depth_after).objects[0]
 
     assert obj.change_type is ChangeType.DISPLACED
     expected_m = shift * obj.position_before.z / INTRINSICS.fx
@@ -412,7 +465,8 @@ def test_region_centroids_overestimate_small_moves(builder):
     shift = 24
     before, after, depth_before, depth_after = _textured_move(builder, shift)
     untracked = _compare(
-        before, after, _service(track_displaced_objects=False), depth_before=depth_before, depth_after=depth_after
+        before, after, _service(track_displaced_objects=False, distance_scale_correction=1.0),
+        depth_before=depth_before, depth_after=depth_after,
     ).objects[0]
 
     expected_m = shift * untracked.position_before.z / INTRINSICS.fx

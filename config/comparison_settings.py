@@ -69,9 +69,49 @@ class ComparisonSettings(BaseModel):
         le=1.0,
         description="Fraction of an area's pixels keeping their class in both views that marks it as unchanged.",
     )
+    drop_surface_bands: bool = Field(
+        default=True,
+        description=(
+            "Discard a removal or addition that is a thin, elongated band named like the surface around it "
+            "(the edge of a bed seen at a slightly different place), not an object. Applies with the "
+            "persistence filter."
+        ),
+    )
+    surface_band_max_width: float = Field(
+        default=2.0,
+        gt=0.0,
+        description=(
+            "Largest mean width (area / longest side of its box) of a surface band, in merge gaps "
+            "(merge_gap_fraction x image diagonal). Empirical: calibrated with 4 cases of one scene, "
+            "not validated with other scenes."
+        ),
+    )
+    surface_band_min_elongation: float = Field(
+        default=2.0,
+        ge=1.0,
+        description=(
+            "Smallest ratio between the longest and the shortest side of a surface band's box. Empirical: "
+            "calibrated with 4 cases of one scene, not validated with other scenes."
+        ),
+    )
+    surface_band_unidentified_inside: bool = Field(
+        default=True,
+        description=(
+            "Also discard a thin, elongated band whose own class does not cover enough of it to be named, when "
+            "its dominant object class (any coverage) is the class named around it. Seen in 2 pairs of 2 scenes "
+            "(caja1->caja3 at the edge of a bed, lateral2->lateral3 at the edge of a wardrobe)."
+        ),
+    )
     split_shared_regions: bool = Field(
         default=True,
         description="Divide by color a region shared by several objects (a mug placed on a box) among them.",
+    )
+    absorb_split_remainders: bool = Field(
+        default=True,
+        description=(
+            "Join the rest of a divided region that is still unpaired at the end to the only piece cut from "
+            "that region, instead of reporting it as a separate removal or addition."
+        ),
     )
     pair_by_label: bool = Field(
         default=True,
@@ -80,8 +120,8 @@ class ComparisonSettings(BaseModel):
     pair_leftover_by_tracking: bool = Field(
         default=True,
         description=(
-            "Pair the only unexplained vacated region with the only unexplained, non-persistent occupied "
-            "region when keypoints that move with the object confirm it (an object whose colors change "
+            "Pair the only unexplained, non-persistent occupied region with the one vacated region of "
+            "comparable size that keypoints moving with the object confirm (an object whose colors change "
             "between views)."
         ),
     )
@@ -96,4 +136,16 @@ class ComparisonSettings(BaseModel):
         default=3.0,
         ge=1.0,
         description="Largest area ratio between the two regions of a displaced object.",
+    )
+    distance_scale_correction: float = Field(
+        default=1.104,
+        gt=0.0,
+        allow_inf_nan=False,
+        description=(
+            "Factor applied to the measured displacement (distance and dX, dY, dZ). Empirical factor; "
+            "calibrated on 2026-11-29 with 29 pairs of 2 sets (pos and cajas) taken with the same "
+            "uncalibrated camera (estimated parameters, fx 1557.4 px at 1920x1080); not transferable to "
+            "another camera; recalculate with scripts/calibrate_distance_scale.py; replace with a real "
+            "camera calibration. 1.0 turns it off."
+        ),
     )

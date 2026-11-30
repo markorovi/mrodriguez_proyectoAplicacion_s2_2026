@@ -1,11 +1,12 @@
-"""Pairing of a lone vacated region with a lone occupied one, confirmed by point tracking.
+"""Pairing of a lone occupied region with a vacated one, confirmed by point tracking.
 
 An object whose colors change between views (other faces, other light) fails
 the color pairing and, when the segmentation does not know it, the pairing by
-label. When exactly one vacated and one occupied region are left, of
-comparable size, they become one displaced object only if keypoints that move
-with the object confirm it, and only if the occupied region is not an
-estimation artifact (the same thing seen in both views).
+label. When a single occupied region is left, the vacated regions of
+comparable size compete for it, and they become one displaced object only if
+exactly one of them is confirmed by keypoints that move with the object, and
+only if the occupied region is not an estimation artifact (the same thing seen
+in both views).
 """
 
 import numpy as np
@@ -88,7 +89,7 @@ def _recolored_move(builder, textured=True):
 def test_object_whose_colors_change_is_paired_when_tracking_confirms_it(builder):
     before, after = _recolored_move(builder)
 
-    paired = _compare(before, after)
+    paired = _compare(before, after, distance_scale_correction=1.0)  # exact synthetic geometry
     unpaired = _compare(before, after, pair_leftover_by_tracking=False)
 
     assert _types(unpaired) == ["ADDED", "REMOVED"]
@@ -121,13 +122,39 @@ def test_persistent_occupied_region_is_not_paired(builder):
     assert _summary(objects) == _summary(_compare(before, after, segmentation, pair_leftover_by_tracking=False))
 
 
-def test_two_vacated_regions_and_one_occupied_are_not_paired(builder):
+def test_extra_vacated_region_does_not_hide_the_tracked_object(builder):
+    # A second vacated region of the same size that cannot be followed (flat color).
     before = _scene(builder, [(_patch(RED_TINT, True), X_OLD, Y), (_patch(GREEN_TINT, False), 300, 120)])
+    after = _scene(builder, [(_patch(BLUE_TINT, True), X_NEW, Y)])
+
+    objects = _compare(before, after)
+    assert _types(objects) == ["DISPLACED", "REMOVED"]
+    displaced = next(obj for obj in objects if obj.change_type is ChangeType.DISPLACED)
+    assert displaced.bbox_before.x == pytest.approx(X_OLD, abs=10)
+    assert displaced.bbox_after.x == pytest.approx(X_NEW, abs=10)
+    assert _types(_compare(before, after, pair_leftover_by_tracking=False)) == ["ADDED", "REMOVED", "REMOVED"]
+
+
+def test_two_trackable_vacated_regions_and_one_occupied_are_not_paired(builder):
+    # Both vacated regions show the same texture as the occupied one: tracking confirms both, so it is ambiguous.
+    before = _scene(builder, [(_patch(RED_TINT, True), X_OLD, Y), (_patch(RED_TINT, True), 300, 120)])
     after = _scene(builder, [(_patch(BLUE_TINT, True), X_NEW, Y)])
 
     objects = _compare(before, after)
     assert _types(objects) == ["ADDED", "REMOVED", "REMOVED"]
     assert _summary(objects) == _summary(_compare(before, after, pair_leftover_by_tracking=False))
+
+
+def test_small_extra_vacated_strip_does_not_block_pairing(builder):
+    # A small vacated strip (area ratio 90^2 / 40^2 > 3) does not compete for the occupied region.
+    before = _scene(builder, [(_patch(RED_TINT, True), X_OLD, Y), (_patch(GREEN_TINT, False, side=40), 300, 120)])
+    after = _scene(builder, [(_patch(BLUE_TINT, True), X_NEW, Y)])
+
+    objects = _compare(before, after)
+    assert _types(objects) == ["DISPLACED", "REMOVED"]
+    removed = next(obj for obj in objects if obj.change_type is ChangeType.REMOVED)
+    assert removed.area_px < SIDE * SIDE / 3
+    assert _types(_compare(before, after, pair_leftover_by_tracking=False)) == ["ADDED", "REMOVED", "REMOVED"]
 
 
 def test_regions_of_very_different_size_are_not_paired(builder):

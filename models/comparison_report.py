@@ -77,6 +77,10 @@ class ChangedObject:
     are set for removed and displaced objects, ``after`` fields for displaced
     and added objects. ``depth_change_cm`` is the mean absolute depth
     difference over the changed region(s): the size of the depth step.
+    ``distance_scale`` is the empirical correction of the measured
+    displacement (``ComparisonSettings.distance_scale_correction``): it
+    scales ``displacement`` and therefore ``distance_cm``, never the
+    positions, which stay as estimated.
     """
 
     object_id: int
@@ -88,13 +92,25 @@ class ChangedObject:
     bbox_after: Optional[BoundingBox] = None
     position_before: Optional[Point3D] = None
     position_after: Optional[Point3D] = None
+    distance_scale: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not (np.isfinite(self.distance_scale) and self.distance_scale > 0):
+            raise ValueError(f"The distance scale must be a positive number, got {self.distance_scale!r}.")
 
     @property
     def displacement(self) -> Optional[Point3D]:
-        """``(dX, dY, dZ)`` in meters, only for displaced objects."""
+        """``(dX, dY, dZ)`` in meters, only for displaced objects, with the distance scale applied.
+
+        This is the only place the scale correction enters: ``distance_cm``
+        and every component derive from it, so they stay coherent.
+        """
         if self.position_before is None or self.position_after is None:
             return None
-        return self.position_after - self.position_before
+        raw = self.position_after - self.position_before
+        if self.distance_scale == 1.0:
+            return raw
+        return Point3D(raw.x * self.distance_scale, raw.y * self.distance_scale, raw.z * self.distance_scale)
 
     @property
     def distance_cm(self) -> Optional[float]:
