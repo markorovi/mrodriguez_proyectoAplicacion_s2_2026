@@ -24,7 +24,7 @@ from typing import Optional, Sequence
 import torch
 
 from config.depth_settings import DepthSettings, DevicePreference
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from config.segmentation_settings import SegmentationSettings
 from config.settings import AppSettings
 from controllers.pipeline_controller import STAGES, PipelineController
@@ -114,8 +114,8 @@ def measure_device(
 
 
 def default_pairs() -> list[tuple[str, Path, Path]]:
-    pairs = [("sintético", SAMPLES_DIR / "scene_before.png", SAMPLES_DIR / "scene_after_moved.png")]
-    real_before, real_after = SAMPLES_DIR / "real_before_2.jpg", SAMPLES_DIR / "real_after_2.jpg"
+    pairs = [("sintético", PAIRS_DIR / "scene_before.png", PAIRS_DIR / "scene_after_moved.png")]
+    real_before, real_after = PAIRS_DIR / "real_before_2.jpg", PAIRS_DIR / "real_after_2.jpg"
     if real_before.is_file() and real_after.is_file():
         pairs.append(("real_2", real_before, real_after))
     return pairs

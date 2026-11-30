@@ -10,7 +10,7 @@ import pytest
 from PySide6.QtTest import QTest
 
 from config import AppSettings, DevicePreference, SegmentationSettings
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from controllers import PipelineController
 from models import ImageData, NonIndoorSceneError, SceneDiffError, SegmentationMask
 from models.alignment import AlignmentReport
@@ -196,7 +196,7 @@ def test_window_shows_the_error_and_keeps_both_photos(qapp, room, write_image):
     main = MainWindow(controller=_controller())
     try:
         outdoor_path = write_image(_outdoor(room).pixels, "outdoor.png")
-        main.load_files([SAMPLES_DIR / "scene_before.png", outdoor_path])
+        main.load_files([PAIRS_DIR / "scene_before.png", outdoor_path])
         main.start_analysis()
         deadline = time.monotonic() + 60
         while main.step is Step.ANALYZING:
@@ -215,7 +215,7 @@ def test_window_shows_the_error_and_keeps_both_photos(qapp, room, write_image):
         assert not main.can_analyze
 
         # Replacing only the rejected photo clears the message and allows a new analysis.
-        after.load_file(SAMPLES_DIR / "scene_after_moved.png")
+        after.load_file(PAIRS_DIR / "scene_after_moved.png")
         assert after.status is ImageStatus.VALID
         assert main.error_text == ""
         assert main.can_analyze
@@ -229,7 +229,7 @@ def test_valid_badge_explains_what_was_checked_on_load(qapp):
 
     main = MainWindow(controller=_controller())
     try:
-        main.load_files([SAMPLES_DIR / "scene_before.png", SAMPLES_DIR / "scene_low_light.png"])
+        main.load_files([PAIRS_DIR / "scene_before.png", PAIRS_DIR / "scene_low_light.png"])
         before, after = main.selection_panel.before_slot, main.selection_panel.after_slot
 
         assert "Formato, color, resolución e iluminación correctos" in before.detail_text

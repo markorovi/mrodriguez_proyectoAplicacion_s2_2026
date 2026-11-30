@@ -5,7 +5,7 @@ Usage:
                                                  [--count 7] [--pairs {all,consecutive}]
                                                  [--json RUTA]
 
-The folder holds photos ``pos1`` ... ``posN`` (any accepted image extension)
+The folder (``data/samples/series/pos`` by default) holds photos ``pos1`` ... ``posN`` (any accepted image extension)
 of the same scene, taken from the same place, in which one object moved
 ``step_cm`` between consecutive photos. ``--step-cm`` has no default: it is
 the real distance the object moved. When a spacer was placed against the
@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from config.image_settings import DEFAULT_EXTENSIONS
-from config.paths import SAMPLES_DIR
+from config.paths import SAMPLES_DIR, SERIES_DIR
 from config.settings import AppSettings
 from controllers.pipeline_controller import PipelineController
 from models.comparison_report import ChangedObject, ChangeType
@@ -310,7 +310,7 @@ def _inside(path: Path, folder: Path) -> bool:
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Mide con el análisis real un desplazamiento conocido (RF-005).")
-    parser.add_argument("--folder", type=Path, default=SAMPLES_DIR, help="Carpeta con pos1 ... posN.")
+    parser.add_argument("--folder", type=Path, default=SERIES_DIR / "pos", help="Carpeta con pos1 ... posN.")
     parser.add_argument("--step-cm", type=float, required=True, metavar="CM", help=STEP_HELP)
     parser.add_argument("--count", type=int, default=DEFAULT_COUNT, help="Número de fotos (pos1 ... posN).")
     parser.add_argument("--pairs", choices=["all", "consecutive"], default="all")

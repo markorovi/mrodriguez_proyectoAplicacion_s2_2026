@@ -24,7 +24,7 @@ import pytest
 import torch
 from PIL import Image
 
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from controllers import PipelineController
 from models import ChangeType
 from tests.real_pairs import real_pair_params, unmatched_real_images
@@ -49,7 +49,7 @@ def controller():
 
 
 def _analyze(controller, after_name: str):
-    return controller.analyze_files(SAMPLES_DIR / "scene_before.png", SAMPLES_DIR / after_name)
+    return controller.analyze_files(PAIRS_DIR / "scene_before.png", PAIRS_DIR / after_name)
 
 
 def test_moved_box_is_a_single_displacement(controller, tmp_path):

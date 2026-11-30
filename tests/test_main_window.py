@@ -13,7 +13,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMenu, QToolBar
 
 from config import AppSettings, DevicePreference, SegmentationSettings
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from controllers import STAGES, PipelineController
 from models import ChangeType, ComparisonReport, DepthEstimationError
 from models.alignment import AlignmentReport
@@ -32,9 +32,9 @@ from ui.pipeline_worker import UNEXPECTED_ERROR_MESSAGE, PipelineWorker
 from ui.report_widget import ReportWidget
 from utils.change_visualization import _caption
 
-BEFORE = SAMPLES_DIR / "scene_before.png"
-MOVED = SAMPLES_DIR / "scene_after_moved.png"
-LOW_LIGHT = SAMPLES_DIR / "scene_low_light.png"
+BEFORE = PAIRS_DIR / "scene_before.png"
+MOVED = PAIRS_DIR / "scene_after_moved.png"
+LOW_LIGHT = PAIRS_DIR / "scene_low_light.png"
 
 
 

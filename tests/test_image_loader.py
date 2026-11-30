@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from models import (
     AcquiredImage,
     ImageLoadError,
@@ -116,10 +116,10 @@ def test_acquisition_service_rejects_grayscale(write_image):
 
 @pytest.mark.parametrize("name", SAMPLE_NAMES)
 def test_bundled_samples_are_valid_inputs(name):
-    acquired = ImageAcquisitionService().from_file(SAMPLES_DIR / name)
+    acquired = ImageAcquisitionService().from_file(PAIRS_DIR / name)
     assert acquired.image.resolution == (640, 480)
 
 
 def test_bundled_low_light_sample_triggers_warning():
-    acquired = ImageAcquisitionService().from_file(SAMPLES_DIR / "scene_low_light.png")
+    acquired = ImageAcquisitionService().from_file(PAIRS_DIR / "scene_low_light.png")
     assert len(acquired.warnings) == 1

@@ -38,7 +38,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
-from config.paths import PROJECT_ROOT, SAMPLES_DIR
+from config.image_settings import DEFAULT_EXTENSIONS
+from config.paths import PAIRS_DIR, PROJECT_ROOT
 
 BUDGET_SECONDS = 15.0
 MIN_GPU_MEMORY_INCREASE_MIB = 100.0
@@ -519,14 +520,35 @@ def environment() -> dict[str, Optional[str]]:
     }
 
 
-def real_pairs(directory: Path = SAMPLES_DIR) -> list[tuple[str, Path, Path]]:
-    """The validation photo pairs ``real_before<suffix>`` / ``real_after<suffix>`` that exist (JPG)."""
+def real_pairs(directory: Path = PAIRS_DIR) -> list[tuple[str, Path, Path]]:
+    """The validation photo pairs ``real_before<suffix>`` / ``real_after<suffix>`` that exist.
+
+    Any accepted image extension counts (``.jpg``, ``.jpeg``, ``.png``...), whatever its case.
+    """
     pairs = []
     for suffix in REAL_PAIR_SUFFIXES:
-        before, after = directory / f"real_before{suffix}.jpg", directory / f"real_after{suffix}.jpg"
-        if before.is_file() and after.is_file():
+        before, after = _photo(directory, f"real_before{suffix}"), _photo(directory, f"real_after{suffix}")
+        if before is not None and after is not None:
             pairs.append((f"real{suffix}", before, after))
     return pairs
+
+
+def _photo(directory: Path, stem: str) -> Optional[Path]:
+    """The image named ``stem`` with an accepted extension (case-insensitive), or None.
+
+    Two files with that name and different extensions (``real_before.jpg`` and
+    ``real_before.jpeg``) are ambiguous: an error, never a silent choice.
+    """
+    if not directory.is_dir():
+        return None
+    matches = sorted(
+        path for path in directory.iterdir()
+        if path.is_file() and path.stem == stem and path.suffix.lower() in DEFAULT_EXTENSIONS
+    )
+    if len(matches) > 1:
+        names = ", ".join(path.name for path in matches)
+        raise ValueError(f"Hay más de una foto llamada {stem} con distinta extensión ({names}); deje solo una.")
+    return matches[0] if matches else None
 
 
 def public_pair(record: dict) -> dict:
@@ -600,7 +622,7 @@ def run_child(device: str, json_out: Path) -> int:
         "environment": environment(),
     }
     notices_seen: set[str] = set()
-    pair_plan = [("sintetico", name, SAMPLES_DIR / b, SAMPLES_DIR / a, expected)
+    pair_plan = [("sintetico", name, PAIRS_DIR / b, PAIRS_DIR / a, expected)
                  for name, b, a, expected in SYNTHETIC_PAIRS]
     pair_plan += [("real", name, before, after, None) for name, before, after in real_pairs()]
 

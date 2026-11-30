@@ -1,4 +1,4 @@
-"""Catalog of the example pairs (data/samples/examples.json), without Qt."""
+"""Catalog of the example pairs (data/samples/pares/examples.json), without Qt."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from services.capture.example_catalog import MANIFEST_NAME, load_examples
 from tests.real_pairs import find_real_pairs
 
@@ -41,7 +41,7 @@ def test_shipped_manifest_loads_every_example():
     assert len(catalog.entries) >= 1
     for entry in catalog.entries:
         assert entry.before_path.is_file() and entry.after_path.is_file()
-        assert entry.before_path.parent == SAMPLES_DIR.resolve()
+        assert entry.before_path.parent == PAIRS_DIR.resolve()
 
 
 def test_examples_are_not_validation_pairs_nor_outdoor_photos():

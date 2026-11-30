@@ -18,12 +18,12 @@ import pytest
 from PIL import Image
 
 from config import AppSettings, DepthSettings, SegmentationSettings
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from controllers import PipelineController
 from models import NonIndoorSceneError
 from tests.jargon import JARGON
 
-OUTDOOR_PHOTO = SAMPLES_DIR / "no_interior_01.png"
+OUTDOOR_PHOTO = PAIRS_DIR / "no_interior_01.png"
 GPS_IFD = 0x8825
 
 _skip_without_models = pytest.mark.skipif(
@@ -51,7 +51,7 @@ def controller():
 @needs_models
 def test_outdoor_photo_is_rejected_with_a_plain_message(controller):
     with pytest.raises(NonIndoorSceneError) as rejected:
-        controller.analyze_files(SAMPLES_DIR / "scene_before.png", OUTDOOR_PHOTO)
+        controller.analyze_files(PAIRS_DIR / "scene_before.png", OUTDOOR_PHOTO)
 
     error = rejected.value
     assert list(error.outdoor_percent) == ["Después"]
@@ -66,7 +66,7 @@ def test_outdoor_photo_is_rejected_with_a_plain_message(controller):
 def test_outdoor_before_photo_is_rejected_and_only_it_is_named(controller):
     # The symmetric case: the outdoor photo as the reference and a real indoor photo after it.
     with pytest.raises(NonIndoorSceneError) as rejected:
-        controller.analyze_files(OUTDOOR_PHOTO, SAMPLES_DIR / "ejemplo_01_b.jpg")
+        controller.analyze_files(OUTDOOR_PHOTO, PAIRS_DIR / "ejemplo_01_b.jpg")
 
     error = rejected.value
     assert list(error.outdoor_percent) == ["Antes"]
@@ -83,7 +83,7 @@ def test_outdoor_before_photo_is_rejected_and_only_it_is_named(controller):
     [("scene_before.png", "scene_after_moved.png"), ("ejemplo_01_a.jpg", "ejemplo_01_b.jpg")],
 )
 def test_indoor_photos_are_accepted(controller, before, after):
-    report = controller.analyze_files(SAMPLES_DIR / before, SAMPLES_DIR / after)
+    report = controller.analyze_files(PAIRS_DIR / before, PAIRS_DIR / after)
     assert report.alignment is not None  # The analysis reached the end: no NonIndoorSceneError.
 
 

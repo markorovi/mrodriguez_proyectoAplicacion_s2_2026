@@ -28,7 +28,7 @@ import torch
 from PIL import Image
 
 from config import DepthSettings, DevicePreference
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from models import CameraError, ImageData
 from services.capture import ImageAcquisitionService
 from services.inference import DepthAnythingV2Estimator, DepthLatencyBenchmark
@@ -39,7 +39,7 @@ from utils.depth_visualization import colorize_depth
 PIPELINE_BUDGET_SECONDS = 15.0
 DEPTH_OUTPUT = "depth_output_sample.png"
 # The versioned depth sample always comes from the synthetic scene, never from a personal photo.
-DEPTH_SAMPLE_SOURCE = SAMPLES_DIR / "scene_before.png"
+DEPTH_SAMPLE_SOURCE = PAIRS_DIR / "scene_before.png"
 
 pytestmark = [
     pytest.mark.integration,
@@ -89,7 +89,7 @@ def test_inference_runs_on_the_gpu(gpu_estimator):
 
 @requires_cuda
 def test_gpu_latency_is_within_the_pipeline_budget(gpu_estimator, acquisition):
-    image = acquisition.from_file(SAMPLES_DIR / "scene_before.png").image
+    image = acquisition.from_file(PAIRS_DIR / "scene_before.png").image
     report = DepthLatencyBenchmark(gpu_estimator, repetitions=10).run(image)
 
     print(
@@ -102,7 +102,7 @@ def test_gpu_latency_is_within_the_pipeline_budget(gpu_estimator, acquisition):
 
 @requires_cuda
 def test_gpu_half_precision_agrees_with_cpu(gpu_estimator, acquisition):
-    image = acquisition.from_file(SAMPLES_DIR / "scene_before.png").image
+    image = acquisition.from_file(PAIRS_DIR / "scene_before.png").image
     gpu = gpu_estimator.estimate(image).values
     with DepthAnythingV2Estimator(DepthSettings(device=DevicePreference.CPU)) as cpu_estimator:
         cpu = cpu_estimator.estimate(image).values

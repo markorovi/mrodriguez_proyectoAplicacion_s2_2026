@@ -115,7 +115,8 @@ def test_single_displaced_object_is_the_measurement():
 
 
 def _samples_snapshot():
-    return sorted((p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in SAMPLES_DIR.iterdir())
+    files = SAMPLES_DIR.rglob("*")
+    return sorted((str(p.relative_to(SAMPLES_DIR)), p.stat().st_size, p.stat().st_mtime_ns) for p in files)
 
 
 def test_script_measures_synthetic_photos_without_writing_into_the_samples(tmp_path, capsys):

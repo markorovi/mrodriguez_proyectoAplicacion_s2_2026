@@ -167,3 +167,21 @@ def test_real_pairs_keep_only_their_name_and_timings():
     assert mr.public_pair(real) == {"name": "real_2", "kind": "real", "cold": {"total": 1.0}, "size": [1920, 1080]}
     synthetic = _pair()
     assert mr.public_pair(synthetic) is synthetic  # Synthetic scenes are not personal.
+
+
+def test_real_pairs_are_found_with_any_accepted_extension_and_case(tmp_path):
+    for name in ("real_before.JPG", "real_after.jpg", "real_before_2.jpeg", "real_after_2.JPEG",
+                 "real_before_3.jpeg", "real_after_3.txt"):
+        (tmp_path / name).write_bytes(b"")
+    pairs = mr.real_pairs(tmp_path)
+    assert [(name, before.name, after.name) for name, before, after in pairs] == [
+        ("real", "real_before.JPG", "real_after.jpg"),
+        ("real_2", "real_before_2.jpeg", "real_after_2.JPEG"),
+    ]
+
+
+def test_a_real_pair_name_repeated_with_another_extension_is_an_error(tmp_path):
+    for name in ("real_before.jpg", "real_before.jpeg", "real_after.jpg"):
+        (tmp_path / name).write_bytes(b"")
+    with pytest.raises(ValueError, match="real_before"):
+        mr.real_pairs(tmp_path)

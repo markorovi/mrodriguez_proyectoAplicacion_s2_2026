@@ -1,6 +1,6 @@
 """Catalog of the example photo pairs shipped with the application, read from a manifest.
 
-The manifest (``data/samples/examples.json``) lists pairs of image files that
+The manifest (``data/samples/pares/examples.json``) lists pairs of image files that
 live next to it, so the application can be shown and checked without the
 user's own photos and without network access. Reading the catalog never
 fails: a broken manifest or entry is skipped and the reason is kept for the
@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from typing import Any, Optional
 
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 
 MANIFEST_NAME = "examples.json"
 ALLOWED_SUFFIXES = (".png", ".jpg", ".jpeg")
@@ -42,8 +42,8 @@ class ExampleCatalog:
 
 
 def load_examples(manifest_path: Optional[Path] = None, samples_dir: Optional[Path] = None) -> ExampleCatalog:
-    """Read the manifest; file names are resolved against ``samples_dir`` (the samples folder by default)."""
-    samples_dir = Path(samples_dir) if samples_dir is not None else SAMPLES_DIR
+    """Read the manifest; file names are resolved against ``samples_dir`` (the pairs folder by default)."""
+    samples_dir = Path(samples_dir) if samples_dir is not None else PAIRS_DIR
     manifest_path = Path(manifest_path) if manifest_path is not None else samples_dir / MANIFEST_NAME
 
     try:

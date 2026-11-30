@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from services.capture import ImageAcquisitionService
 from tests.doubles import FakeVideoDevice
 from ui.image_selection_dialog import ImageSelectionDialog
@@ -37,8 +37,8 @@ def test_starts_empty_and_blocks_continue(dialog):
 
 
 def test_two_valid_images_enable_continue(dialog):
-    dialog.before_slot.load_file(SAMPLES_DIR / "scene_before.png")
-    dialog.after_slot.load_file(SAMPLES_DIR / "scene_after_moved.png")
+    dialog.before_slot.load_file(PAIRS_DIR / "scene_before.png")
+    dialog.after_slot.load_file(PAIRS_DIR / "scene_after_moved.png")
 
     assert dialog.before_slot.status_text == "VÁLIDA"
     assert dialog.after_slot.status_text == "VÁLIDA"
@@ -50,8 +50,8 @@ def test_two_valid_images_enable_continue(dialog):
 
 
 def test_low_light_shows_warning_but_allows_continue(dialog):
-    dialog.before_slot.load_file(SAMPLES_DIR / "scene_before.png")
-    dialog.after_slot.load_file(SAMPLES_DIR / "scene_low_light.png")
+    dialog.before_slot.load_file(PAIRS_DIR / "scene_before.png")
+    dialog.after_slot.load_file(PAIRS_DIR / "scene_low_light.png")
 
     assert dialog.after_slot.status_text == "ADVERTENCIA LUZ"
     assert "poco iluminada" in dialog.after_slot.detail_text
@@ -59,7 +59,7 @@ def test_low_light_shows_warning_but_allows_continue(dialog):
 
 
 def test_low_resolution_shows_error_with_preview(dialog, write_image, scene_rgb):
-    dialog.before_slot.load_file(SAMPLES_DIR / "scene_before.png")
+    dialog.before_slot.load_file(PAIRS_DIR / "scene_before.png")
     dialog.after_slot.load_file(write_image(scene_rgb[:240, :320].copy(), "small.png"))
 
     assert dialog.after_slot.status_text == "ERROR RESOLUCIÓN"
@@ -90,8 +90,8 @@ def test_unsupported_format_shows_format_error(dialog, tmp_path):
 
 
 def test_replacing_a_valid_image_with_an_invalid_one_blocks_continue(dialog, write_image, scene_rgb):
-    dialog.before_slot.load_file(SAMPLES_DIR / "scene_before.png")
-    dialog.after_slot.load_file(SAMPLES_DIR / "scene_after_moved.png")
+    dialog.before_slot.load_file(PAIRS_DIR / "scene_before.png")
+    dialog.after_slot.load_file(PAIRS_DIR / "scene_after_moved.png")
     assert dialog.can_continue
 
     dialog.after_slot.load_file(write_image(scene_rgb[:200, :200].copy(), "tiny.png"))

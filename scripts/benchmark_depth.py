@@ -15,7 +15,7 @@ from pathlib import Path
 import torch
 
 from config.depth_settings import DepthModelVariant, DepthSettings, DevicePreference
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from services.capture import ImageAcquisitionService
 from services.inference import DepthAnythingV2Estimator, DepthLatencyBenchmark, LatencyReport
 
@@ -24,7 +24,7 @@ PIPELINE_BUDGET_SECONDS = 15.0
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Depth inference latency benchmark.")
-    parser.add_argument("--image", type=Path, default=SAMPLES_DIR / "scene_before.png")
+    parser.add_argument("--image", type=Path, default=PAIRS_DIR / "scene_before.png")
     parser.add_argument("--variant", choices=[v.value for v in DepthModelVariant], default="small")
     parser.add_argument("--device", choices=[d.value for d in DevicePreference], default="auto")
     parser.add_argument("--repetitions", type=int, default=10)

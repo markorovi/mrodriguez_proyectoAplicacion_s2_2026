@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from config import DepthSettings
-from config.paths import SAMPLES_DIR
+from config.paths import PAIRS_DIR
 from services.capture import ImageAcquisitionService
 from services.inference import create_depth_estimator
 
@@ -26,7 +26,7 @@ pytestmark = [
 
 @pytest.fixture(scope="module")
 def depth_of_sample():
-    image = ImageAcquisitionService().from_file(SAMPLES_DIR / "scene_before.png").image
+    image = ImageAcquisitionService().from_file(PAIRS_DIR / "scene_before.png").image
     with create_depth_estimator(DepthSettings()) as estimator:
         return estimator.estimate(image)
 
