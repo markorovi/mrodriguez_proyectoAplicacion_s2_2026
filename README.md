@@ -47,7 +47,7 @@ servicios, de modo que cada modelo puede sustituirse sin modificar los demás m�
 | `ui/` | Interfaz gráfica de escritorio (PySide6): ventana principal (`MainWindow`), hilo de análisis (`PipelineWorker`), pantalla de resultado (`ReportWidget`) con exportación, historial de la sesión (`HistoryDialog`), manual de usuario (`ManualDialog`), y paneles y diálogo de selección de imágenes. Solo usa el `PipelineController` y los modelos de dominio. |
 | `scripts/` | Utilidades de línea de comandos: medición de latencia de la profundidad y del análisis completo (CPU y GPU), evidencia de los requisitos de rendimiento y portabilidad (`measure_requirements`) y calibración de la cámara. |
 | `tests/` | Pruebas unitarias y de integración con `pytest`. |
-| `data/samples/` | Fotos de ejemplo y de prueba, organizadas en `pares/` (escenas sintéticas, los pares `ejemplo_*` de los ejemplos precargados, los pares reales de validación y la foto de exterior `no_interior_01.png` para probar el rechazo de exteriores), `series/` (series de desplazamiento conocido: `pos`, `cajas`, `lateral`, `profundidad` y, en una misma escena, `peq`, `med` y `gra` con tres tamaños de caja, repetidas como `graB`, `medB` y `peqB` con la distancia medida con cinta), `escenas/` (escenas estáticas con referencias medidas, como `todas.jpg` y `vacioB.jpg`), `tablero/` (fotos de calibración) y `salidas/` (muestras de salida). Todas las fotos de prueba se versionan; los resultados anotados y las fotos de exterior de origen (`exteriores/`) no (ver [data/samples/README.md](data/samples/README.md)). |
+| `data/samples/` | Fotos de ejemplo y de prueba, organizadas en `pares/` (escenas sintéticas, los pares `ejemplo_*` de los ejemplos precargados, los pares reales de validación y la foto de exterior `no_interior_01.png` para probar el rechazo de exteriores, y fotos reales con poca luz `noluz*`), `series/` (series de desplazamiento conocido: `pos`, `cajas`, `lateral`, `profundidad` y, en una misma escena, `peq`, `med` y `gra` con tres tamaños de caja, repetidas como `graB`, `medB` y `peqB` con la distancia medida con cinta), `orientacion_caja/` (la misma caja de frente y con giro), `escenas/` (escenas estáticas con referencias medidas, como `todas.jpg` y `vacioB.jpg`), `tablero/` (fotos de calibración) y `salidas/` (muestras de salida). Todas las fotos de prueba se versionan; los resultados anotados y las fotos de exterior de origen (`exteriores/`) no, ni las imágenes de ventanales de la web (ver [data/samples/README.md](data/samples/README.md)). |
 
 Patrones aplicados:
 
@@ -74,8 +74,8 @@ Patrones aplicados:
 
 ## Estado actual
 
-**Avance 2 completado: alineación espacial, metrología 3D, segmentación y orquestación.
-Interfaz de usuario final (ACT-09) y verificación de escena interior (RF-012) completadas.**
+**Versión 1.0.0 (2026-11-30): flujo completo, interfaz de escritorio, verificación de escena interior y
+evidencia de pruebas y rendimiento.**
 
 | Componente | Estado |
 |---|---|
@@ -220,9 +220,15 @@ aplicación desactiva la consulta automática que `transformers` hace en interne
 conversión de pesos antiguos (`.bin`) al formato safetensors (variable
 `DISABLE_SAFETENSORS_CONVERSION`; si ya está definida, se respeta su valor).
 
-Revise la licencia de cada checkpoint en su ficha de Hugging Face antes de un uso comercial:
-la variante *Small* se distribuye bajo Apache-2.0 y las variantes *Base* y *Large* bajo
-CC-BY-NC-4.0.
+Los pesos no se incluyen en el repositorio. Revise la licencia de cada checkpoint antes de un uso
+comercial:
+
+- Depth Anything V2: en el repositorio de origen, la variante *Small* figura con Apache-2.0 y las
+  variantes *Base* y *Large* con CC-BY-NC-4.0. Las fichas de Hugging Face de las variantes métricas
+  para interiores (`Depth-Anything-V2-Metric-Indoor-*-hf`) no declaran licencia.
+- SegFormer-B4 (`nvidia/segformer-b4-finetuned-ade-512-512`): NVIDIA Source Code License del
+  repositorio de origen. Su sección 3.3 limita el uso a investigación o evaluación no comercial, y su
+  sección 3.1 exige incluir una copia de la licencia al redistribuir.
 
 ## Aplicación de escritorio
 
@@ -601,8 +607,9 @@ de trabajo hermanas del repositorio, no en él.
   15 % (`medB2` a `medB3`, +20.2 %) por la escala de la profundidad, no por dZ
   (`../d43_20261130/INFORME.md`).
 - Tamaño mínimo, con áreas medidas a mano en las fotos (rectángulo de la silueta visible del objeto,
-  sin sombra, en px de una imagen de 1920x1080): la caja pequeña, de 4784 a 5280 px en `peq` y
-  `peqB`, no se detectó (0 de 6 análisis). Entre 8120 y 22680 px se detectaron 40 de 43 objetos, y por
+  sin sombra, en px de una imagen de 1920x1080): la caja pequeña, de 4784 a 5280 px (de 0.231 % a 0.255 % de la
+  imagen) en `peq` y `peqB`, no se detectó (0 de 6 pares consecutivos y 0 de 12 con los pares de
+  robustez). Entre 8120 y 22680 px se detectaron 40 de 43 objetos, y por
   encima de 22680 px, 29 de 29. Los 3 fallos intermedios no se explican por el tamaño, porque la misma
   caja se detectó en otros pares de su serie: `otro3` a `otro4` se informó como retiro, `medB1` a
   `medB2` como retiro de «póster» y `med1` a `med2` sin ningún cambio. La misma caja pequeña se detectó
@@ -615,7 +622,7 @@ de trabajo hermanas del repositorio, no en él.
 - Clase del objeto: a las cajas mediana y grande de las series se les asignó el nombre «caja» en 3 de
   sus 40 detecciones (el resto, «objeto no identificado» u otros nombres), y la taza de los pares
   reales no se nombró «taza» ni «vaso» en ninguno de sus 6 análisis
-  (`../tamano_minimo_20261130/objetos.csv`).
+  (4 sin contar los ejemplos `ejemplo_*`, que son las mismas fotos) (`../tamano_minimo_20261130/objetos.csv`).
 - Por tamaño, con todos los pares con referencia que se informan como un solo desplazamiento
   (consecutivos y no consecutivos): caja mediana (`pos`, `med`, `medB`), 26 de 29 dentro del 15 %,
   MAPE de 5.24 %, y «dentro del 15 % o ±2.1 cm» cubre 27 de 29 (90 %); caja grande (`cajas`, `gra`,
@@ -658,9 +665,10 @@ sigue informando.
 |-- scripts/             Medición de latencia (profundidad y análisis completo), evidencia de
 |                        rendimiento (measure_requirements) y calibración
 |-- tests/               Pruebas con pytest
-|-- data/samples/        Fotos de ejemplo y de prueba (pares/, series/, escenas/, tablero/) y salidas de muestra
+|-- data/samples/        Fotos de ejemplo y de prueba (pares/ con noluz* de poca luz real, series/,
+|                        orientacion_caja/ de la caja de frente y con giro, escenas/, tablero/) y salidas de muestra
 |-- docs/evidencia/      Evidencia de rendimiento y portabilidad (rendimiento.md y .json)
-|-- Documents/           Documentos del proyecto en PDF (avances, diseño, requerimientos, plan)
+|-- Documents/           Documentos del proyecto en PDF (avances, diseño, requerimientos, plan, manual)
 |-- pyproject.toml       Configuración de pytest
 |-- requirements.txt
 `-- requirements-cuda.txt  PyTorch con soporte CUDA (opcional)
@@ -668,8 +676,8 @@ sigue informando.
 
 ## Próximos pasos
 
-1. **Escena interior**: calibración del umbral del 25 % con casos límite (habitaciones con
-   ventanales, balcones, patios techados).
+1. **Escena interior**: calibración del umbral del 25 % con casos límite (balcones, patios
+   techados y aberturas sin vidrio; ya se probaron 4 ventanales de la web, que el umbral no rechazó).
 2. **Validación con más fotos reales**: calibrar con el tablero la cámara que toma las fotos,
    y más pares (objetos retirados, varios cambios, cámara en mano) con distancias medidas con
    cinta, para cuantificar el error de cada fuente de parámetros.
