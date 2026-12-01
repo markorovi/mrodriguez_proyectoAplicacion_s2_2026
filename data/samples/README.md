@@ -2,8 +2,9 @@
 
 Todas las fotos de prueba están versionadas para que las pruebas funcionen en cualquier equipo,
 también las que se agreguen después, con cualquier nombre, extensión o subcarpeta. Solo se
-excluyen (`.gitignore`) los resultados anotados `real_comparison_output*` y las fotos de exterior
-de origen (`exteriores/`), que no son fotos de prueba: no use esos prefijos ni esa carpeta para una
+excluyen (`.gitignore`) los resultados anotados `real_comparison_output*`, las fotos de exterior
+de origen (`exteriores/`) y las imágenes de ventanales tomadas de la web (`ventanal*.jpg`, sin fuente
+ni licencia registradas), que no son fotos de prueba: no use esos prefijos ni esa carpeta para una
 foto de prueba. Las fotos reales conservan su EXIF original, que no contiene ubicación GPS, salvo
 los ejemplos `ejemplo_*` y `no_interior_01.png`, versionados sin metadatos.
 
@@ -11,9 +12,10 @@ los ejemplos `ejemplo_*` y `no_interior_01.png`, versionados sin metadatos.
 data/samples/
   README.md          este inventario
   real_pairs.json    manifiesto de los pares reales y de los conjuntos de calibración
-  pares/             pares antes/después sueltos y ejemplos de la aplicación (examples.json)
+  pares/             pares antes/después sueltos y ejemplos de la aplicación (examples.json), y fotos reales con poca luz (`noluz*`)
   series/            series de desplazamiento conocido
     pos/  cajas/  lateral/  profundidad/  peq/  med/  gra/  graB/  medB/  peqB/
+  orientacion_caja/  la misma caja de frente y con un poco de giro (6 fotos, ensayo de orientación)
   escenas/           escenas estáticas con referencias medidas (una sola foto, sin par)
   tablero/           fotos de calibración de la cámara (tablero1.jpg a tablero26.jpg)
   salidas/           muestras de salida versionadas y resultados anotados (ignorados)
@@ -27,8 +29,9 @@ carpeta.
 
 ## Cámara
 
-Todas las fotos reales de `pares/` y de `series/` son de 1920x1080 y de la misma cámara, sin
-parámetros en el EXIF: el análisis usa los intrínsecos estimados (fx = fy = 1557.4 px). El factor
+Todas las fotos reales de `pares/` y de `series/` son de 1920x1080 y, salvo las `noluz*`, de la misma
+cámara, sin parámetros en el EXIF. De las `noluz*` no está documentada la cámara (su EXIF no trae el
+modelo). El análisis usa los intrínsecos estimados (fx = fy = 1557.4 px). El factor
 empírico `distance_scale_correction` se calibró con esta cámara (ver
 `scripts/calibrate_distance_scale.py`).
 
@@ -169,3 +172,13 @@ from utils.synthetic_scene import SceneObject, SyntheticSceneBuilder
 builder = SyntheticSceneBuilder(640, 480, seed=7)
 Image.fromarray(builder.render([SceneObject(center_x=0.35)])).save("data/samples/pares/scene_before.png")
 ```
+
+## Fotos agregadas el 2026-11-30
+
+`pares/noluz*` y `orientacion_caja/` se versionan. Los `ventanal*.jpg` son imágenes de la web, sin fuente ni licencia registradas, y `.gitignore` los excluye. Ninguna prueba ni ningún registro de `real_pairs.json` las usa. «NO DOCUMENTADO» indica un dato que no se declaró ni se midió.
+
+| Archivos | Contenido |
+|---|---|
+| `pares/noluz1.jpg` a `pares/noluz4.jpg` | Fotos reales con poca luz, de 1920x1080. EXIF con la fecha (2026-11-30, 16:34:20 a 16:34:32) y el programa (`Software`: Windows 11); sin ISO, exposición, apertura, focal ni modelo; el bloque GPS no tiene coordenadas. Luminancia media de 14.34 a 15.15 (`utils/image_statistics.mean_luminance`); el validador las acepta con el aviso de poca iluminación. Según quien las tomó, la caja se movió entre todas las fotos (6 desplazamientos entre los pares 1-2, 1-3, 1-4, 2-3, 2-4 y 3-4); distancias: NO DOCUMENTADO. |
+| `data/samples/ventanal1.jpg` a `data/samples/ventanal4.jpg` | Interiores con ventanales, para la verificación de escena interior (RF-012). Tamaños de 1024x755, 800x450, 1920x1281 y 1036x1036; sin EXIF. Luminancia media de 120.8, 107.61, 161.51 y 152.43. El validador acepta 1, 3 y 4; rechaza `ventanal2.jpg` (800x450, por debajo de 640x480). Imágenes de la web, sin fuente ni licencia registradas; no se versionan. |
+| `orientacion_caja/defrente1.jpg` a `defrente3.jpg`, `orientacion_caja/girada1.jpg` a `girada3.jpg` | La misma caja, completamente de frente (`defrente*`) y con un poco de giro (`girada*`), que además se mueve entre fotos de un mismo grupo, según quien las tomó. 1920x1080. Distancias del movimiento: NO DOCUMENTADO. |
