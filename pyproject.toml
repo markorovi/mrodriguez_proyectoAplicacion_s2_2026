@@ -1,6 +1,6 @@
 [project]
 name = "monocular-scene-diff"
-version = "0.3.0"
+version = "1.0.0"
 description = "Scene change detection between two monocular RGB images using metric depth estimation."
 requires-python = ">=3.10"
 
