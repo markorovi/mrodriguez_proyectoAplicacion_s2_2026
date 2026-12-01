@@ -674,12 +674,3 @@ sigue informando.
 `-- requirements-cuda.txt  PyTorch con soporte CUDA (opcional)
 ```
 
-## Próximos pasos
-
-1. **Escena interior**: calibración del umbral del 25 % con casos límite (balcones, patios
-   techados y aberturas sin vidrio; ya se probaron 4 ventanales de la web, que el umbral no rechazó).
-2. **Validación con más fotos reales**: calibrar con el tablero la cámara que toma las fotos,
-   y más pares (objetos retirados, varios cambios, cámara en mano) con distancias medidas con
-   cinta, para cuantificar el error de cada fuente de parámetros.
-3. **Captura desde la cámara en segundo plano**: hoy se ejecuta en el hilo de la interfaz y la
-   ventana puede pausarse mientras la cámara se estabiliza.
